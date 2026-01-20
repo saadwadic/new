@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redemptions - Terpz Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: #2c3e50;
+        }
+        .sidebar .nav-link {
+            color: #ecf0f1;
+            padding: 12px 20px;
+            border-radius: 5px;
+            margin: 5px 0;
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active {
+            background: #34495e;
+            color: #3498db;
+        }
+        .main-content {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .table-card {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .points-badge {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+        }
+        .search-box {
+            max-width: 400px;
+        }
+        .pagination .page-item.active .page-link {
+            background-color: #007bff;
+            border-color: #007bff;
+        }
+        .status-badge {
+            font-size: 0.75em;
+        }
+        .table>tbody{
+            vertical-align: middle !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+                <div class="position-sticky pt-3">
+                    <div class="text-center mb-4">
+                        <h4 class="text-white">Terpz Admin</h4>
+                        <small class="text-white-50">Welcome, <%= admin.name %></small>
+                    </div>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin">
+                                <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/generate-qr">
+                                <i class="fas fa-qrcode me-2"></i>Generate QR
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/qr-codes">
+                                <i class="fas fa-list me-2"></i>QR Codes
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active" href="/admin/redemptions">
+                                <i class="fas fa-gift me-2"></i>Redemptions
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/settings">
+                                <i class="fas fa-cog me-2"></i>Settings
+                            </a>
+                        </li>
+                        <li class="nav-item mt-4">
+                            <a class="btn btn-outline-light btn-sm w-100" href="/admin/logout">
+                                <i class="fas fa-sign-out-alt me-2"></i>Logout
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- Main Content -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">
+                        <i class="fas fa-gift me-2"></i>Redemptions History
+                    </h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <span class="badge bg-primary">
+                            <i class="fas fa-history me-1"></i>
+                            <% if (pagination && pagination.totalItems) { %>
+                                <%= pagination.totalItems %> total
+                            <% } else { %>
+                                <%= redemptions.length %> shown
+                            <% } %>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Error Alert -->
+                <% if (typeof error !== 'undefined' && error) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <%= error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+
+                <!-- Success Alert (for JavaScript) -->
+                <div id="successAlert" class="alert alert-success alert-dismissible fade show d-none">
+                    <i class="fas fa-check-circle me-2"></i>
+                    <span id="successMessage"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <!-- Search and Filters -->
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <form id="searchForm" method="GET" action="<%= baseUrl %>" class="row g-3">
+                            <div class="col-md-8">
+                                <div class="input-group">
+                                    <input type="text" 
+                                           class="form-control" 
+                                           name="search" 
+                                           placeholder="Search by customer email, ID, or QR code..." 
+                                           value="<%= search || '' %>">
+                                    <button class="btn btn-primary" type="submit">
+                                        <i class="fas fa-search me-2"></i>Search
+                                    </button>
+                                    <% if (search) { %>
+                                        <a href="<%= baseUrl %>" class="btn btn-outline-secondary">
+                                            <i class="fas fa-times me-2"></i>Clear
+                                        </a>
+                                    <% } %>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <select class="form-select" name="limit" onchange="this.form.submit()">
+                                    <option value="10" <%= pagination && pagination.limit === 10 ? 'selected' : '' %>>10 per page</option>
+                                    <option value="25" <%= pagination && pagination.limit === 25 ? 'selected' : '' %>>25 per page</option>
+                                    <option value="50" <%= pagination && pagination.limit === 50 ? 'selected' : '' %>>50 per page</option>
+                                    <option value="100" <%= pagination && pagination.limit === 100 ? 'selected' : '' %>>100 per page</option>
+                                </select>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Stats Summary -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card bg-primary text-white">
+                            <div class="card-body py-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h4 class="card-title mb-0">
+                                            <% 
+                                                let totalPoints = 0;
+                                                if (redemptions && redemptions.length > 0) {
+                                                    totalPoints = redemptions.reduce((sum, redemption) => sum + redemption.points_rewarded, 0);
+                                                }
+                                            %>
+                                            <%= totalPoints %>
+                                        </h4>
+                                        <small>Total Points Awarded</small>
+                                    </div>
+                                    <div>
+                                        <i class="fas fa-coins fa-2x opacity-50"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-success text-white">
+                            <div class="card-body py-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h4 class="card-title mb-0">
+                                            <% if (pagination && pagination.totalItems) { %>
+                                                <%= pagination.totalItems %>
+                                            <% } else { %>
+                                                <%= redemptions.length %>
+                                            <% } %>
+                                        </h4>
+                                        <small>Total Redemptions</small>
+                                    </div>
+                                    <div>
+                                        <i class="fas fa-gift fa-2x opacity-50"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-info text-white">
+                            <div class="card-body py-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h4 class="card-title mb-0">
+                                            <% 
+                                                let uniqueCustomers = 0;
+                                                if (redemptions && redemptions.length > 0) {
+                                                    const customerEmails = new Set(redemptions.map(r => r.customer_email));
+                                                    uniqueCustomers = customerEmails.size;
+                                                }
+                                            %>
+                                            <%= uniqueCustomers %>
+                                        </h4>
+                                        <small>Unique Customers</small>
+                                    </div>
+                                    <div>
+                                        <i class="fas fa-users fa-2x opacity-50"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-warning text-white">
+                            <div class="card-body py-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h4 class="card-title mb-0">
+                                            <% 
+                                                let totalCredits = 0;
+                                                if (redemptions && redemptions.length > 0) {
+                                                    totalCredits = redemptions.reduce((sum, redemption) => sum + parseFloat(redemption.credit_amount || 0), 0);
+                                                }
+                                            %>
+                                            $<%= totalCredits.toFixed(2) %>
+                                        </h4>
+                                        <small>Total Credits Issued</small>
+                                    </div>
+                                    <div>
+                                        <i class="fas fa-dollar-sign fa-2x opacity-50"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Redemptions Table -->
+                <div class="card table-card">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-list me-2"></i>Redemption History
+                        </h6>
+                        <div class="text-muted small">
+                            <% if (pagination && pagination.totalItems) { %>
+                                Showing <%= redemptions.length %> of <%= pagination.totalItems %> redemptions
+                                <% if (search) { %> (filtered)<% } %>
+                            <% } else { %>
+                                Showing <%= redemptions.length %> redemptions
+                            <% } %>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <% if (redemptions.length === 0) { %>
+                            <div class="text-center py-5">
+                                <i class="fas fa-gift fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No Redemptions Found</h5>
+                                <% if (search) { %>
+                                    <p class="text-muted">No redemptions match your search criteria.</p>
+                                    <a href="<%= baseUrl %>" class="btn btn-primary">
+                                        <i class="fas fa-times me-2"></i>Clear Search
+                                    </a>
+                                <% } else { %>
+                                    <p class="text-muted">When customers redeem QR codes, they will appear here.</p>
+                                    <a href="/admin/generate-qr" class="btn btn-primary">
+                                        <i class="fas fa-qrcode me-2"></i>Generate QR Codes
+                                    </a>
+                                <% } %>
+                            </div>
+                        <% } else { %>
+                            <div class="table-responsive">
+                                <table class="table table-hover table-striped">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>#</th>
+                                            <th>Customer</th>
+                                            <th>QR Code</th>
+                                            <th>Points Awarded</th>
+                                            <th>Credit Amount</th>
+                                            <th>Redemption Date</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <% redemptions.forEach(redemption => { %>
+                                            <tr>
+                                                <td><strong><%= redemption.id %></strong></td>
+                                                <td>
+                                                    <div class="d-flex align-items-center">
+                                                        <i class="fas fa-user-circle text-muted me-2"></i>
+                                                        <div>
+                                                            <strong><%= redemption.customer_email %></strong>
+                                                            <br>
+                                                            <small class="text-muted">Shopify ID: <%= redemption.customer_id %></small>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <div class="d-flex align-items-center">
+                                                        <i class="fas fa-qrcode text-muted me-2"></i>
+                                                        <code class="text-primary"><%= redemption.qr_code.unique_code %></code>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span class="badge points-badge">
+                                                        <i class="fas fa-coins me-1"></i>
+                                                        <%= redemption.points_rewarded %> pts
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-success">
+                                                        <i class="fas fa-dollar-sign me-1"></i>
+                                                        $<%= redemption.credit_amount %>
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <div class="text-nowrap">
+                                                        <strong>
+                                                            <%= redemption.created_at ? new Date(redemption.created_at).toLocaleDateString('en-US', {
+                                                                year: 'numeric',
+                                                                month: 'short',
+                                                                day: 'numeric',
+                                                                hour: '2-digit',
+                                                                minute: '2-digit'
+                                                            }) : 'N/A' %>
+                                                        </strong>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <button class="btn btn-outline-primary btn-sm" onclick="viewRedemptionDetails('<%= redemption.id %>')" title="View Details">
+                                                        <i class="fas fa-eye"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        <% }) %>
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <!-- Pagination -->
+                            <% if (pagination && pagination.total > 1) { %>
+                                <nav aria-label="Redemptions pagination" class="mt-4">
+                                    <ul class="pagination justify-content-center">
+                                        
+                                        
+                                        <!-- Previous Page -->
+                                        <li class="page-item <%= pagination.current === 1 ? 'disabled' : '' %>">
+                                            <a class="page-link" href="<%= baseUrl %>?<%= buildQueryString(pagination.current - 1) %>">
+                                                <i class="fas fa-chevron-left me-1"></i>Previous
+                                            </a>
+                                        </li>
+                                        
+                                        <!-- Page Numbers -->
+                                        <% 
+                                            let startPage = Math.max(1, pagination.current - 2);
+                                            let endPage = Math.min(pagination.total, pagination.current + 2);
+                                            
+                                            // Show ellipsis at start if needed
+                                            if (startPage > 1) { %>
+                                                <li class="page-item disabled">
+                                                    <span class="page-link">...</span>
+                                                </li>
+                                            <% }
+                                            
+                                            // Show page numbers
+                                            for (let i = startPage; i <= endPage; i++) { %>
+                                                <li class="page-item <%= i === pagination.current ? 'active' : '' %>">
+                                                    <a class="page-link" href="<%= baseUrl %>?<%= buildQueryString(i) %>">
+                                                        <%= i %>
+                                                    </a>
+                                                </li>
+                                            <% }
+                                            
+                                            // Show ellipsis at end if needed
+                                            if (endPage < pagination.total) { %>
+                                                <li class="page-item disabled">
+                                                    <span class="page-link">...</span>
+                                                </li>
+                                            <% } 
+                                        %>
+                                        
+                                        <!-- Next Page -->
+                                        <li class="page-item <%= pagination.current === pagination.total ? 'disabled' : '' %>">
+                                            <a class="page-link" href="<%= baseUrl %>?<%= buildQueryString(pagination.current + 1) %>">
+                                                Next<i class="fas fa-chevron-right ms-1"></i>
+                                            </a>
+                                        </li>
+                                        
+                                    </ul>
+                                </nav>
+                            <% } %>
+                        <% } %>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Redemption Details Modal -->
+    <div class="modal fade" id="redemptionDetailsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-gift me-2"></i>Redemption Details
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="redemptionDetailsContent">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2">Loading redemption details...</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Helper function to build pagination URLs with existing query parameters
+        function buildPaginationUrl(page) {
+            const urlParams = new URLSearchParams(window.location.search);
+            urlParams.set('page', page);
+            return '<%= baseUrl %>?' + urlParams.toString();
+        }
+
+        // Alert management
+        function showAlert(message, type = 'success') {
+            const alert = document.getElementById('successAlert');
+            const messageSpan = document.getElementById('successMessage');
+            
+            messageSpan.textContent = message;
+            alert.classList.remove('alert-success', 'alert-danger', 'alert-warning', 'alert-info');
+            alert.classList.add(`alert-${type}`);
+            alert.classList.remove('d-none');
+            
+            // Auto-hide after 5 seconds for success messages
+            if (type === 'success') {
+                setTimeout(() => {
+                    alert.classList.add('d-none');
+                }, 5000);
+            }
+        }
+
+        // Enhanced redemption details view
+        async function viewRedemptionDetails(redemptionId) {
+            try {
+                const modal = new bootstrap.Modal(document.getElementById('redemptionDetailsModal'));
+                const content = document.getElementById('redemptionDetailsContent');
+                
+                // Show loading state
+                content.innerHTML = `
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2">Loading redemption details...</p>
+                    </div>
+                `;
+                
+                modal.show();
+
+                const response = await fetch(`/admin/redemptions/${redemptionId}`);
+                if (!response.ok) {
+                    throw new Error('Failed to fetch redemption details');
+                }
+
+                const redemption = await response.json();
+
+                // Format the details content
+                content.innerHTML = `
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-muted">Customer Information</h6>
+                            <div class="mb-3">
+                                <strong>Email:</strong><br>
+                                <span class="text-primary">${redemption.customer_email}</span>
+                            </div>
+                            <div class="mb-3">
+                                <strong>Customer ID:</strong><br>
+                                <code>${redemption.customer_id}</code>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="text-muted">Redemption Details</h6>
+                            <div class="mb-3">
+                                <strong>Points Awarded:</strong><br>
+                                <span class="badge points-badge">${redemption.points_rewarded} pts</span>
+                            </div>
+                            <div class="mb-3">
+                                <strong>Credit Amount:</strong><br>
+                                <span class="badge bg-success">$${redemption.credit_amount}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <h6 class="text-muted">QR Code Information</h6>
+                            <div class="mb-3">
+                                <strong>QR Code:</strong><br>
+                                <code class="text-primary">${redemption.qr_code.unique_code}</code>
+                            </div>
+                            <div class="mb-3">
+                                <strong>QR Points Value:</strong><br>
+                                <span>${redemption.qr_code.points} pts</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="text-muted">Timestamps</h6>
+                            <div class="mb-3">
+                                <strong>Redemption Date:</strong><br>
+                                <span>${new Date(redemption.created_at).toLocaleString()}</span>
+                            </div>
+                            <div class="mb-3">
+                                <strong>Last Updated:</strong><br>
+                                <span>${new Date(redemption.updated_at).toLocaleString()}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    ${redemption.notes ? `
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <h6 class="text-muted">Additional Notes</h6>
+                                <div class="alert alert-info">
+                                    <i class="fas fa-sticky-note me-2"></i>
+                                    ${redemption.notes}
+                                </div>
+                            </div>
+                        </div>
+                    ` : ''}
+                `;
+
+            } catch (error) {
+                console.error('Error loading redemption details:', error);
+                const content = document.getElementById('redemptionDetailsContent');
+                content.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Failed to load redemption details: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        // Auto-submit form when limit changes
+        document.addEventListener('DOMContentLoaded', function() {
+            const limitSelect = document.querySelector('select[name="limit"]');
+            if (limitSelect) {
+                limitSelect.addEventListener('change', function() {
+                    document.getElementById('searchForm').submit();
+                });
+            }
+        });
+
+        // Export functionality
+        function exportRedemptions() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const exportUrl = '/admin/redemptions/export?' + urlParams.toString();
+            window.open(exportUrl, '_blank');
+            showAlert('Export started. Your download will begin shortly.', 'info');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - Terpz Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: #2c3e50;
+        }
+        .sidebar .nav-link {
+            color: #ecf0f1;
+            padding: 12px 20px;
+            border-radius: 5px;
+            margin: 5px 0;
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active {
+            background: #34495e;
+            color: #3498db;
+        }
+        .main-content {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .settings-card {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .config-item {
+            border-left: 4px solid #007bff;
+            padding-left: 15px;
+            margin-bottom: 20px;
+        }
+        .info-badge {
+            background: #e9ecef;
+            color: #6c757d;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+                <div class="position-sticky pt-3">
+                    <div class="text-center mb-4">
+                        <h4 class="text-white">Terpz Admin</h4>
+                        <small class="text-white-50">Welcome, <%= admin.name %></small>
+                    </div>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin">
+                                <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/generate-qr">
+                                <i class="fas fa-qrcode me-2"></i>Generate QR
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/qr-codes">
+                                <i class="fas fa-list me-2"></i>QR Codes
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/redemptions">
+                                <i class="fas fa-gift me-2"></i>Redemptions
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active" href="/admin/settings">
+                                <i class="fas fa-cog me-2"></i>Settings
+                            </a>
+                        </li>
+                        <li class="nav-item mt-4">
+                            <a class="btn btn-outline-light btn-sm w-100" href="/admin/logout">
+                                <i class="fas fa-sign-out-alt me-2"></i>Logout
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- Main Content -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">
+                        <i class="fas fa-cog me-2"></i>Settings
+                    </h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <span class="badge bg-primary">
+                            <i class="fas fa-user me-1"></i><%= admin.role.toUpperCase() %>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Error Alert -->
+                <% if (typeof error !== 'undefined' && error) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <%= error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+
+                <!-- Success Alert (for JavaScript) -->
+                <div id="successAlert" class="alert alert-success alert-dismissible fade show d-none">
+                    <i class="fas fa-check-circle me-2"></i>
+                    <span id="successMessage"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <div class="row">
+                    <!-- Points Configuration -->
+                    <div class="col-md-8">
+                        <div class="card settings-card">
+                            <div class="card-header bg-primary text-white">
+                                <h5 class="card-title mb-0">
+                                    <i class="fas fa-coins me-2"></i>Points Configuration
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="config-item">
+                                    <h6 class="text-primary mb-3">Currency Conversion Rate</h6>
+                                    <form id="pointsConfigForm">
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label for="pointValue" class="form-label fw-bold">Point Value</label>
+                                                    <div class="input-group">
+                                                        <span class="input-group-text">$</span>
+                                                        <input type="number" 
+                                                               class="form-control" 
+                                                               id="pointValue" 
+                                                               name="pointValue" 
+                                                               step="0.01" 
+                                                               min="0.01" 
+                                                               max="10.00"
+                                                               value="<%= pointsConfig.point_value %>" 
+                                                               required>
+                                                    </div>
+                                                    <div class="form-text">
+                                                        Set the monetary value for each reward point
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-bold">Current Rate</label>
+                                                    <div class="info-badge">
+                                                        <strong>1 point = $<span id="pointValueDisplay"><%= pointsConfig.point_value %></span></strong>
+                                                    </div>
+                                                    <div class="form-text">
+                                                        This affects all future redemptions
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="row mt-3">
+                                            <div class="col-12">
+                                                <div class="d-flex gap-2">
+                                                    <button type="submit" class="btn btn-primary" id="saveBtn">
+                                                        <i class="fas fa-save me-2"></i>Save Changes
+                                                    </button>
+                                                    <button type="button" class="btn btn-outline-secondary" id="resetBtn">
+                                                        <i class="fas fa-undo me-2"></i>Reset
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+
+                                <!-- Example Calculations -->
+                                <div class="mt-4 p-3 bg-light rounded">
+                                    <h6 class="mb-3">
+                                        <i class="fas fa-calculator me-2"></i>Example Calculations
+                                    </h6>
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <div class="text-center p-2">
+                                                <div class="fw-bold" id="example100">100 pts = $0.00</div>
+                                                <small class="text-muted">Small reward</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="text-center p-2">
+                                                <div class="fw-bold" id="example500">500 pts = $0.00</div>
+                                                <small class="text-muted">Medium reward</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="text-center p-2">
+                                                <div class="fw-bold" id="example1000">1000 pts = $0.00</div>
+                                                <small class="text-muted">Large reward</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- System Information -->
+                    <div class="col-md-4">
+                        <div class="card settings-card">
+                            <div class="card-header bg-info text-white">
+                                <h5 class="card-title mb-0">
+                                    <i class="fas fa-info-circle me-2"></i>System Info
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <small class="text-muted">Admin Role</small>
+                                    <div class="fw-bold"><%= admin.role %></div>
+                                </div>
+                                <div class="mb-3">
+                                    <small class="text-muted">Last Updated</small>
+                                    <div class="fw-bold" id="lastUpdated">
+                                        <% if (pointsConfig.updated_at) { %>
+                                            <%= new Date(pointsConfig.updated_at).toLocaleString() %>
+                                        <% } else { %>
+                                            Never
+                                        <% } %>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <small class="text-muted">Configuration Status</small>
+                                    <div>
+                                        <span class="badge bg-success">Active</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Actions -->
+                        <div class="card settings-card mt-3">
+                            <div class="card-header bg-warning text-dark">
+                                <h5 class="card-title mb-0">
+                                    <i class="fas fa-bolt me-2"></i>Quick Actions
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="d-grid gap-2">
+                                    <button class="btn btn-outline-primary btn-sm" onclick="window.location.href='/admin/generate-qr'">
+                                        <i class="fas fa-qrcode me-2"></i>Generate QR Codes
+                                    </button>
+                                    <button class="btn btn-outline-success btn-sm" onclick="window.location.href='/admin/qr-codes'">
+                                        <i class="fas fa-list me-2"></i>Manage QR Codes
+                                    </button>
+                                    <button class="btn btn-outline-info btn-sm" onclick="window.location.href='/admin/redemptions'">
+                                        <i class="fas fa-gift me-2"></i>View Redemptions
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Settings JavaScript
+        document.addEventListener('DOMContentLoaded', function() {
+            const pointValueInput = document.getElementById('pointValue');
+            const pointsConfigForm = document.getElementById('pointsConfigForm');
+            const saveBtn = document.getElementById('saveBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const successAlert = document.getElementById('successAlert');
+            const successMessage = document.getElementById('successMessage');
+            const lastUpdated = document.getElementById('lastUpdated');
+
+            // Initial calculations
+            updateCalculations();
+
+            // Update display and calculations when point value changes
+            if (pointValueInput) {
+                pointValueInput.addEventListener('input', function(e) {
+                    document.getElementById('pointValueDisplay').textContent = e.target.value;
+                    updateCalculations();
+                });
+            }
+
+            // Reset button
+            if (resetBtn) {
+                resetBtn.addEventListener('click', function() {
+                    pointValueInput.value = '<%= pointsConfig.point_value %>';
+                    document.getElementById('pointValueDisplay').textContent = '<%= pointsConfig.point_value %>';
+                    updateCalculations();
+                    showAlert('Settings reset to current values', 'info');
+                });
+            }
+
+            // Form submission
+            if (pointsConfigForm) {
+                pointsConfigForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    
+                    const pointValue = parseFloat(pointValueInput.value);
+                    
+                    if (pointValue < 0.01 || pointValue > 10) {
+                        showAlert('Point value must be between $0.01 and $10.00', 'danger');
+                        return;
+                    }
+
+                    await savePointsConfig(pointValue);
+                });
+            }
+
+            // Update example calculations
+            function updateCalculations() {
+                const pointValue = parseFloat(pointValueInput.value) || <%= pointsConfig.point_value %>;
+                
+                document.getElementById('example100').textContent = `100 pts = $${(100 * pointValue).toFixed(2)}`;
+                document.getElementById('example500').textContent = `500 pts = $${(500 * pointValue).toFixed(2)}`;
+                document.getElementById('example1000').textContent = `1000 pts = $${(1000 * pointValue).toFixed(2)}`;
+            }
+
+            // Save points configuration
+            async function savePointsConfig(pointValue) {
+                try {
+                    saveBtn.disabled = true;
+                    saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving...';
+
+                    const response = await fetch('/api/admin/points-config', {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ point_value: pointValue })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        showAlert('Points configuration updated successfully!', 'success');
+                        lastUpdated.textContent = new Date().toLocaleString();
+                    } else {
+                        throw new Error(data.error || 'Update failed');
+                    }
+
+                } catch (error) {
+                    console.error('Save error:', error);
+                    showAlert('Failed to update points configuration: ' + error.message, 'danger');
+                } finally {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = '<i class="fas fa-save me-2"></i>Save Changes';
+                }
+            }
+
+            // Show alert function
+            function showAlert(message, type) {
+                // Hide any existing alerts
+                const existingAlerts = document.querySelectorAll('.alert');
+                existingAlerts.forEach(alert => {
+                    if (alert.id !== 'successAlert') {
+                        alert.classList.add('d-none');
+                    }
+                });
+
+                if (type === 'success') {
+                    successMessage.textContent = message;
+                    successAlert.classList.remove('d-none');
+                    successAlert.classList.remove('alert-danger');
+                    successAlert.classList.add('alert-success');
+                } else if (type === 'danger') {
+                    successMessage.textContent = message;
+                    successAlert.classList.remove('d-none');
+                    successAlert.classList.remove('alert-success');
+                    successAlert.classList.add('alert-danger');
+                } else {
+                    successMessage.textContent = message;
+                    successAlert.classList.remove('d-none');
+                    successAlert.classList.remove('alert-success', 'alert-danger');
+                    successAlert.classList.add('alert-info');
+                }
+
+                // Auto-hide success alerts after 5 seconds
+                if (type === 'success') {
+                    setTimeout(() => {
+                        successAlert.classList.add('d-none');
+                    }, 5000);
+                }
+            }
+
+            // Initialize calculations on page load
+            updateCalculations();
+        });
+
+        // Utility function to get CSRF token (if needed later)
+        function getCsrfToken() {
+            return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        }
+    </script>
+</body>
+</html>

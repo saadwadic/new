@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generate QR Codes - Terpz Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: #2c3e50;
+        }
+        .sidebar .nav-link {
+            color: #ecf0f1;
+            padding: 12px 20px;
+            border-radius: 5px;
+            margin: 5px 0;
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active {
+            background: #34495e;
+            color: #3498db;
+        }
+        .main-content {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .generation-stats {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 20px;
+        }
+        .progress {
+            height: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+                <div class="position-sticky pt-3">
+                    <div class="text-center mb-4">
+                        <h4 class="text-white">Terpz Admin</h4>
+                        <small class="text-white-50">Welcome, <%= admin.name %></small>
+                    </div>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin">
+                                <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active" href="/admin/generate-qr">
+                                <i class="fas fa-qrcode me-2"></i>Generate QR
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/qr-codes">
+                                <i class="fas fa-list me-2"></i>QR Codes
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/redemptions">
+                                <i class="fas fa-gift me-2"></i>Redemptions
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/settings">
+                                <i class="fas fa-cog me-2"></i>Settings
+                            </a>
+                        </li>
+                        <li class="nav-item mt-4">
+                            <a class="btn btn-outline-light btn-sm w-100" href="/admin/logout">
+                                <i class="fas fa-sign-out-alt me-2"></i>Logout
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- Main Content -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">Generate QR Codes</h1>
+                </div>
+                
+                <!-- Success Alert -->
+                <div id="successAlert" class="alert alert-success alert-dismissible fade show d-none">
+                    <i class="fas fa-check-circle me-2"></i>
+                    <span id="successMessage"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <!-- Error Alert -->
+                <div id="errorAlert" class="alert alert-danger alert-dismissible fade show d-none">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    <span id="errorMessage"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="card-title mb-0">
+                                    <i class="fas fa-qrcode me-2"></i>Bulk QR Generation
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <form id="bulkQrForm">
+                                    <div class="mb-3">
+                                        <label for="quantity" class="form-label">Quantity</label>
+                                        <input type="number" class="form-control" id="quantity" min="1" max="1000" value="10" required>
+                                        <div class="form-text">Number of QR codes to generate (1-1000)</div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="points" class="form-label">Points per QR Code</label>
+                                        <input type="number" class="form-control" id="points" min="1" max="1000" value="1" required>
+                                        <div class="form-text">Points value for each QR code (1-1000)</div>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary w-100" id="generateBtn">
+                                        <i class="fas fa-qrcode me-2"></i>Generate QR Codes
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="card-title mb-0">
+                                    <i class="fas fa-chart-line me-2"></i>Generation Status
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div id="generationStatus">
+                                    <div class="text-center text-muted py-4">
+                                        <i class="fas fa-qrcode fa-3x mb-3"></i>
+                                        <p>Ready to generate QR codes</p>
+                                    </div>
+                                </div>
+                                
+                                <!-- Progress Bar -->
+                                <div class="progress mt-3 d-none" id="progressBar">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                         role="progressbar" style="width: 0%" id="progressFill">
+                                    </div>
+                                </div>
+                                
+                                <!-- Generation Stats -->
+                                <div id="generationStats" class="mt-4 d-none">
+                                    <div class="generation-stats">
+                                        <div class="row text-center">
+                                            <div class="col-4">
+                                                <div class="text-success">
+                                                    <i class="fas fa-check-circle fa-2x mb-2"></i>
+                                                    <div><strong id="successCount">0</strong></div>
+                                                    <small>Success</small>
+                                                </div>
+                                            </div>
+                                            <div class="col-4">
+                                                <div class="text-warning">
+                                                    <i class="fas fa-sync-alt fa-2x mb-2"></i>
+                                                    <div><strong id="progressCount">0</strong></div>
+                                                    <small>In Progress</small>
+                                                </div>
+                                            </div>
+                                            <div class="col-4">
+                                                <div class="text-light">
+                                                    <i class="fas fa-clock fa-2x mb-2"></i>
+                                                    <div><strong id="remainingCount">0</strong></div>
+                                                    <small>Remaining</small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Time Estimation -->
+                                    <div class="mt-3 text-center">
+                                        <small class="text-muted" id="timeEstimation">
+                                            Estimated time: Calculating...
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Generations -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="card-title mb-0">
+                                    <i class="fas fa-history me-2"></i>Recent Generations
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div id="recentGenerations">
+                                    <p class="text-muted">No recent generations</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Show alert function
+        function showAlert(message, type = 'success') {
+            const alert = type === 'success' ? document.getElementById('successAlert') : document.getElementById('errorAlert');
+            const messageSpan = type === 'success' ? document.getElementById('successMessage') : document.getElementById('errorMessage');
+            
+            messageSpan.textContent = message;
+            alert.classList.remove('d-none');
+            
+            // Auto-hide after 5 seconds for success messages
+            if (type === 'success') {
+                setTimeout(() => {
+                    alert.classList.add('d-none');
+                }, 5000);
+            }
+        }
+
+        // Calculate estimated time
+        function calculateEstimatedTime(quantity) {
+            const baseTimePerCode = 0.2; // seconds per code (adjust based on your system)
+            const totalSeconds = Math.ceil(quantity * baseTimePerCode);
+            
+            if (totalSeconds < 60) {
+                return `${totalSeconds} seconds`;
+            } else {
+                const minutes = Math.ceil(totalSeconds / 60);
+                return `${minutes} minute${minutes > 1 ? 's' : ''}`;
+            }
+        }
+
+        // QR Code Generation with Confirmation
+        document.getElementById('bulkQrForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const quantity = parseInt(document.getElementById('quantity').value);
+            const points = parseInt(document.getElementById('points').value);
+            const generateBtn = document.getElementById('generateBtn');
+            const statusDiv = document.getElementById('generationStatus');
+            const progressBar = document.getElementById('progressBar');
+            const progressFill = document.getElementById('progressFill');
+            const generationStats = document.getElementById('generationStats');
+            const successCount = document.getElementById('successCount');
+            const progressCount = document.getElementById('progressCount');
+            const remainingCount = document.getElementById('remainingCount');
+            const timeEstimation = document.getElementById('timeEstimation');
+
+            // Calculate estimated time
+            const estimatedTime = calculateEstimatedTime(quantity);
+            
+            // Show confirmation dialog
+            const confirmed = confirm(
+                `Are you sure you want to generate ${quantity} QR codes with ${points} points each?\n\n` +
+                `This action might take approximately ${estimatedTime} to complete.\n\n` +
+                `Click OK to proceed or Cancel to abort.`
+            );
+
+            if (!confirmed) {
+                return;
+            }
+
+            try {
+                // Disable form and show loading state
+                generateBtn.disabled = true;
+                generateBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Generating...';
+                
+                // Show progress UI
+                statusDiv.innerHTML = `
+                    <div class="alert alert-info">
+                        <i class="fas fa-sync-alt fa-spin me-2"></i>
+                        <strong>Generating ${quantity} QR codes...</strong>
+                        <br><small class="text-muted">Each with ${points} points - Estimated time: ${estimatedTime}</small>
+                    </div>
+                `;
+                
+                progressBar.classList.remove('d-none');
+                generationStats.classList.remove('d-none');
+                
+                // Initialize counters
+                successCount.textContent = '0';
+                progressCount.textContent = '0';
+                remainingCount.textContent = quantity.toString();
+                progressFill.style.width = '0%';
+                timeEstimation.textContent = `Estimated time: ${estimatedTime}`;
+
+                const response = await fetch('/api/qr-codes/generate-bulk', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ quantity, points })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Update progress to 100%
+                    progressFill.style.width = '100%';
+                    progressCount.textContent = '0';
+                    successCount.textContent = data.generated.toString();
+                    remainingCount.textContent = '0';
+                    
+                    statusDiv.innerHTML = `
+                        <div class="alert alert-success">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <strong>Successfully generated ${data.generated} QR codes!</strong>
+                            ${data.failed > 0 ? 
+                                `<br><small class="text-warning"><i class="fas fa-exclamation-triangle me-1"></i>${data.failed} codes failed to generate</small>` : 
+                                ''}
+                            <br><small class="text-muted">You can view them in the <a href="/admin/qr-codes" class="alert-link">QR Codes</a> section.</small>
+                        </div>
+                    `;
+
+                    // Reset form but keep points value
+                    document.getElementById('quantity').value = '10';
+                    
+                    // Show success alert
+                    showAlert(`Successfully generated ${data.generated} QR codes with ${points} points each!`);
+                    
+                    // Update recent generations
+                    updateRecentGenerations(quantity, points, data.generated);
+                    
+                } else {
+                    throw new Error(data.error || 'Generation failed');
+                }
+
+            } catch (error) {
+                statusDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-circle me-2"></i>
+                        <strong>Failed to generate QR codes</strong>
+                        <br><small class="text-muted">${error.message}</small>
+                    </div>
+                `;
+                progressBar.classList.add('d-none');
+                generationStats.classList.add('d-none');
+                
+                showAlert(`Failed to generate QR codes: ${error.message}`, 'error');
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.innerHTML = '<i class="fas fa-qrcode me-2"></i>Generate QR Codes';
+            }
+        });
+
+        // Update recent generations display
+        function updateRecentGenerations(quantity, points, generated) {
+            const recentDiv = document.getElementById('recentGenerations');
+            const now = new Date();
+            const timeString = now.toLocaleString();
+            
+            const generationItem = `
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+                    <div>
+                        <strong>${generated} codes</strong>
+                        <small class="text-muted"> with ${points} points each</small>
+                        <br>
+                        <small class="text-muted">Generated at ${timeString}</small>
+                    </div>
+                    <span class="badge bg-success">Completed</span>
+                </div>
+            `;
+            
+            // If no recent generations yet, clear the default message
+            if (recentDiv.querySelector('p.text-muted')) {
+                recentDiv.innerHTML = generationItem;
+            } else {
+                recentDiv.innerHTML = generationItem + recentDiv.innerHTML;
+            }
+            
+            // Limit to 5 recent generations
+            const items = recentDiv.children;
+            if (items.length > 5) {
+                recentDiv.removeChild(items[items.length - 1]);
+            }
+        }
+
+        // Load recent generations on page load (you can implement this with actual data)
+        document.addEventListener('DOMContentLoaded', function() {
+            // You can load actual recent generations from your API here
+            // For now, it shows the default message
+        });
+    </script>
+</body>
+</html>

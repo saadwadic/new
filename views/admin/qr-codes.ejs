@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Codes - Terpz Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: #2c3e50;
+        }
+        .sidebar .nav-link {
+            color: #ecf0f1;
+            padding: 12px 20px;
+            border-radius: 5px;
+            margin: 5px 0;
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active {
+            background: #34495e;
+            color: #3498db;
+        }
+        .main-content {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .status-active { background: #d4edda; color: #155724; }
+        .status-redeemed { background: #f8d7da; color: #721c24; }
+        .status-expired { background: #fff3cd; color: #856404; }
+        .table-card {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .pagination-info {
+            font-size: 0.875rem;
+            color: #6c757d;
+        }
+        .btn-loading {
+        position: relative;
+        color: transparent !important;
+    }
+    .btn-loading::after {
+        content: '';
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        top: 50%;
+        left: 50%;
+        margin-left: -8px;
+        margin-top: -8px;
+        border: 2px solid #ffffff;
+        border-radius: 50%;
+        border-right-color: transparent;
+        animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <nav class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+                <div class="position-sticky pt-3">
+                    <div class="text-center mb-4">
+                        <h4 class="text-white">Terpz Admin</h4>
+                        <small class="text-white-50">Welcome, <%= admin.name %></small>
+                    </div>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin">
+                                <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/generate-qr">
+                                <i class="fas fa-qrcode me-2"></i>Generate QR
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active" href="/admin/qr-codes">
+                                <i class="fas fa-list me-2"></i>QR Codes
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/redemptions">
+                                <i class="fas fa-gift me-2"></i>Redemptions
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/admin/settings">
+                                <i class="fas fa-cog me-2"></i>Settings
+                            </a>
+                        </li>
+                        <li class="nav-item mt-4">
+                            <a class="btn btn-outline-light btn-sm w-100" href="/admin/logout">
+                                <i class="fas fa-sign-out-alt me-2"></i>Logout
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- Main Content -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+                    <h1 class="h2">
+                        <i class="fas fa-qrcode me-2"></i>QR Codes Management
+                    </h1>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <button class="btn btn-outline-primary me-2" onclick="exportCSV()" id="exportBtn">
+                            <i class="fas fa-download me-2"></i>Export CSV
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="showPrintModal()" id="printBtn">
+                            <i class="fas fa-print me-2"></i>Print Qr Codes
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Error Alert -->
+                <% if (typeof error !== 'undefined' && error) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <%= error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+
+                <!-- Success Alert (for JavaScript) -->
+                <div id="successAlert" class="alert alert-success alert-dismissible fade show d-none">
+                    <i class="fas fa-check-circle me-2"></i>
+                    <span id="successMessage"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <!-- Filters -->
+                <div class="card table-card mb-4">
+                    <div class="card-header bg-light">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-filter me-2"></i>Filters
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <form action="/admin/qr-codes" method="GET" id="filterForm">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label for="status" class="form-label">Status</label>
+                                    <select class="form-select" id="status" name="status">
+                                        <option value="all" <%= (typeof filters !== 'undefined' && filters.status === 'all') ? 'selected' : '' %>>All Status</option>
+                                        <option value="active" <%= (typeof filters !== 'undefined' && filters.status === 'active') ? 'selected' : '' %>>Active</option>
+                                        <option value="redeemed" <%= (typeof filters !== 'undefined' && filters.status === 'redeemed') ? 'selected' : '' %>>Redeemed</option>
+                                        <option value="expired" <%= (typeof filters !== 'undefined' && filters.status === 'expired') ? 'selected' : '' %>>Expired</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="search" class="form-label">Search</label>
+                                    <input type="text" class="form-control" id="search" name="search" 
+                                           value="<%= (typeof filters !== 'undefined' && filters.search) ? filters.search : '' %>" 
+                                           placeholder="Search by QR code, serial no, points...">
+                                </div>
+                                <div class="col-md-3">
+                                    <label for="limit" class="form-label">Items per page</label>
+                                    <select class="form-select" id="limit" name="limit">
+                                        <option value="10" <%= (typeof filters !== 'undefined' && filters.limit == 10) ? 'selected' : '' %>>10</option>
+                                        <option value="25" <%= (typeof filters !== 'undefined' && filters.limit == 25) ? 'selected' : '' %>>25</option>
+                                        <option value="50" <%= (typeof filters !== 'undefined' && filters.limit == 50) ? 'selected' : '' %>>50</option>
+                                        <option value="100" <%= (typeof filters !== 'undefined' && filters.limit == 100) ? 'selected' : '' %>>100</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="d-grid gap-2">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="fas fa-filter me-2"></i>Apply Filters
+                                        </button>
+                                        <a href="/admin/qr-codes" class="btn btn-outline-secondary">Reset</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- QR Codes Table -->
+                <div class="card table-card">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                        <h6 class="card-title mb-0">
+                            <i class="fas fa-list me-2"></i>QR Codes
+                            <% if (typeof pagination !== 'undefined' && pagination.totalItems) { %>
+                                <span class="badge bg-primary ms-2"><%= pagination.totalItems %> total</span>
+                            <% } %>
+                        </h6>
+                        
+                    </div>
+                    <div class="card-body">
+                        <% if (qrCodes.length === 0) { %>
+                            <div class="text-center py-5">
+                                <i class="fas fa-qrcode fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No QR Codes Found</h5>
+                                <p class="text-muted">Try adjusting your filters or generate new QR codes.</p>
+                                <a href="/admin/generate-qr" class="btn btn-primary">
+                                    <i class="fas fa-plus me-2"></i>Generate QR Codes
+                                </a>
+                            </div>
+                        <% } else { %>
+                            <div class="table-responsive">
+                                <table class="table table-hover table-striped">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>#</th>
+                                            <th>QR Code</th>
+                                            <th>Points</th>
+                                            <th>Status</th>
+                                            <th>Created Date</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <% qrCodes.forEach(qr => { %>
+                                            <tr>
+                                                <td>
+                                                    <strong><%= qr.id %></strong>
+                                                </td>
+                                                <td>
+                                                    <div class="d-flex align-items-center">
+                                                        <i class="fas fa-qrcode text-muted me-2"></i>
+                                                        <strong class="font-monospace"><%= qr.unique_code %></strong>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-info"><%= qr.points %> pts</span>
+                                                </td>
+                                                <td>
+                                                    <span class="status-badge status-<%= qr.status %>">
+                                                        <i class="fas fa-<%= qr.status === 'active' ? 'check' : (qr.status === 'redeemed' ? 'gift' : 'clock') %> me-1"></i>
+                                                        <%= qr.status.charAt(0).toUpperCase() + qr.status.slice(1) %>
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <small class="text-muted">
+                                                        <%= qr.created_at ? new Date(qr.created_at).toLocaleDateString('en-US', {
+                                                            year: 'numeric',
+                                                            month: 'short',
+                                                            day: 'numeric'
+                                                        }) : 'N/A' %>
+                                                    </small>
+                                                </td>
+                                                <td>
+                                                    <div class="btn-group btn-group-sm">
+                                                        <button class="btn btn-outline-primary" onclick="viewQRDetails('<%= qr.id %>')" title="View Details">
+                                                            <i class="fas fa-eye"></i>
+                                                        </button>
+                                                        <% if (qr.status === 'active') { %>
+                                                            <button class="btn btn-outline-warning" onclick="showUpdatePointsModal('<%= qr.id %>', <%= qr.points %>)" title="Edit Points">
+                                                                <i class="fas fa-edit"></i>
+                                                            </button>
+                                                            <button class="btn btn-outline-danger" onclick="deleteQRCode('<%= qr.id %>')" title="Delete">
+                                                                <i class="fas fa-trash"></i>
+                                                            </button>
+                                                        <% } %>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        <% }) %>
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <!-- Pagination -->
+                            <% if (typeof pagination !== 'undefined' && pagination.totalPages > 1) { %>
+                                <nav aria-label="QR codes pagination" class="mt-4">
+                                    <ul class="pagination justify-content-center">
+                                        <!-- Previous Button -->
+                                        <li class="page-item <%= pagination.currentPage === 1 ? 'disabled' : '' %>">
+                                            <a class="page-link" href="<%= buildPaginationUrl(pagination.currentPage - 1) %>">
+                                                <i class="fas fa-chevron-left me-1"></i>Previous
+                                            </a>
+                                        </li>
+                                        
+                                        <!-- Page Numbers -->
+                                        <% 
+                                        let startPage = Math.max(1, pagination.currentPage - 2);
+                                        let endPage = Math.min(pagination.totalPages, pagination.currentPage + 2);
+                                        
+                                        if (startPage > 1) { %>
+                                            <li class="page-item">
+                                                <a class="page-link" href="<%= buildPaginationUrl(1) %>">1</a>
+                                            </li>
+                                            <% if (startPage > 2) { %>
+                                                <li class="page-item disabled">
+                                                    <span class="page-link">...</span>
+                                                </li>
+                                            <% } 
+                                        }
+                                        
+                                        for (let i = startPage; i <= endPage; i++) { %>
+                                            <li class="page-item <%= i === pagination.currentPage ? 'active' : '' %>">
+                                                <a class="page-link" href="<%= buildPaginationUrl(i) %>"><%= i %></a>
+                                            </li>
+                                        <% } 
+                                        
+                                        if (endPage < pagination.totalPages) { 
+                                            if (endPage < pagination.totalPages - 1) { %>
+                                                <li class="page-item disabled">
+                                                    <span class="page-link">...</span>
+                                                </li>
+                                            <% } %>
+                                            <li class="page-item">
+                                                <a class="page-link" href="<%= buildPaginationUrl(pagination.totalPages) %>"><%= pagination.totalPages %></a>
+                                            </li>
+                                        <% } %>
+                                        
+                                        <!-- Next Button -->
+                                        <li class="page-item <%= pagination.currentPage === pagination.totalPages ? 'disabled' : '' %>">
+                                            <a class="page-link" href="<%= buildPaginationUrl(pagination.currentPage + 1) %>">
+                                                Next<i class="fas fa-chevron-right ms-1"></i>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </nav>
+                            <% } %>
+                        <% } %>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- QR Code Details Modal -->
+    <div class="modal fade" id="qrDetailsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-qrcode me-2"></i>QR Code Details
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="qrDetailsContent">
+                    <!-- Details will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Print Range Selection Modal -->
+    <div class="modal fade" id="printRangeModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-print me-2"></i>Print QR Codes - Select ID Range
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="printRangeForm">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="startRange" class="form-label">Start ID</label>
+                                <input type="number" class="form-control" id="startRange" name="startRange" min="1" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="endRange" class="form-label">End ID</label>
+                                <input type="number" class="form-control" id="endRange" name="endRange" min="1" required>
+                            </div>
+                        </div>
+                        <div class="alert alert-info">
+                            <small>
+                                <i class="fas fa-info-circle me-2"></i>
+                                Enter the database ID range of QR codes you want to print.
+                                Only QR codes with images will be included.
+                            </small>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="generatePdfBtn">
+                        <span class="spinner-border spinner-border-sm d-none" id="pdfSpinner"></span>
+                        Generate PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Update Points Modal -->
+    <div class="modal fade" id="updatePointsModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-edit me-2"></i>Update Points
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="updatePointsForm">
+                        <input type="hidden" id="updateQrId">
+                        <div class="mb-3">
+                            <label for="updatePointsValue" class="form-label">Points Value</label>
+                            <input type="number" class="form-control" id="updatePointsValue" min="1" max="1000" required>
+                            <div class="form-text">Enter the new points value for this QR code (1-1000)</div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">Update Points</button>
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Build pagination URL with filters
+        
+
+        // QR Codes Management JavaScript
+        function showAlert(message, type = 'success') {
+            const alert = document.getElementById('successAlert');
+            const messageSpan = document.getElementById('successMessage');
+            
+            messageSpan.textContent = message;
+            alert.classList.remove('alert-success', 'alert-danger', 'alert-warning');
+            alert.classList.add(`alert-${type}`);
+            alert.classList.remove('d-none');
+            
+            // Auto-hide after 5 seconds for success messages
+            if (type === 'success') {
+                setTimeout(() => {
+                    alert.classList.add('d-none');
+                }, 5000);
+            }
+        }
+
+        async function viewQRDetails(qrId) {
+            try {
+                const response = await fetch(`/api/qr-codes/${qrId}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const qr = data.data;
+                    const content = document.getElementById('qrDetailsContent');
+                    
+                    let redemptionsHtml = '';
+                    if (qr.redemptions && qr.redemptions.length > 0) {
+                        redemptionsHtml = `
+                            <div class="mt-3">
+                                <h6>Redemption History</h6>
+                                ${qr.redemptions.map(redemption => `
+                                    <div class="card mb-2">
+                                        <div class="card-body py-2">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <div>
+                                                    <strong>${redemption.customer_email}</strong>
+                                                    <br>
+                                                    <small class="text-muted">${redemption.points_rewarded} points awarded</small>
+                                                </div>
+                                                <div class="text-end">
+                                                    <small class="text-muted">
+                                                        ${redemption.created_at ? new Date(redemption.created_at).toLocaleDateString('en-US', {
+                                                            year: 'numeric',
+                                                            month: 'short',
+                                                            day: 'numeric',
+                                                            hour: '2-digit',
+                                                            minute: '2-digit'
+                                                        }) : 'Unknown date'}
+                                                    </small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `;
+                    } else {
+                        redemptionsHtml = '<p class="text-muted">No redemptions yet</p>';
+                    }
+
+                    content.innerHTML = `
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <strong>QR Code:</strong><br>
+                                        <code class="fs-5">${qr.unique_code}</code>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Points Value:</strong><br>
+                                        <span class="badge bg-info fs-6">${qr.points} points</span>
+                                    </div>
+                                </div>
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <strong>Status:</strong><br>
+                                        <span class="status-badge status-${qr.status}">
+                                            ${qr.status.charAt(0).toUpperCase() + qr.status.slice(1)}
+                                        </span>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <strong>Created:</strong><br>
+                                        ${qr.created_at ? new Date(qr.created_at).toLocaleDateString('en-US', {
+                                            year: 'numeric',
+                                            month: 'long',
+                                            day: 'numeric',
+                                            hour: '2-digit',
+                                            minute: '2-digit'
+                                        }) : 'N/A'}
+                                    </div>
+                                </div>
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <strong>QR Image:</strong><br>
+                                        <img src="${qr.image_url }" alt="${qr.unique_code}" style="width: 96px; height: 96px;">
+                                    </div>
+                                </div>
+                                ${redemptionsHtml}
+                            </div>
+                        </div>
+                    `;
+
+                    new bootstrap.Modal(document.getElementById('qrDetailsModal')).show();
+                }
+            } catch (error) {
+                showAlert('Failed to load QR code details: ' + error.message, 'danger');
+            }
+        }
+
+        function showUpdatePointsModal(qrId, currentPoints) {
+            document.getElementById('updateQrId').value = qrId;
+            document.getElementById('updatePointsValue').value = currentPoints;
+            new bootstrap.Modal(document.getElementById('updatePointsModal')).show();
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const updatePointsForm = document.getElementById('updatePointsForm');
+            
+            if (updatePointsForm) {
+                updatePointsForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    
+                    const qrId = document.getElementById('updateQrId').value;
+                    const points = parseInt(document.getElementById('updatePointsValue').value);
+
+                    try {
+                        const response = await fetch(`/api/qr-codes/${qrId}/points`, {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({ points })
+                        });
+
+                        const data = await response.json();
+
+                        if (data.success) {
+                            showAlert('Points updated successfully!');
+                            bootstrap.Modal.getInstance(document.getElementById('updatePointsModal')).hide();
+                            setTimeout(() => {
+                                window.location.reload();
+                            }, 1000);
+                        } else {
+                            throw new Error(data.error || 'Update failed');
+                        }
+                    } catch (error) {
+                        showAlert('Failed to update points: ' + error.message, 'danger');
+                    }
+                });
+            }
+        });
+
+        async function deleteQRCode(qrId) {
+            if (!confirm('Are you sure you want to delete this QR code? This action cannot be undone.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/qr-codes/${qrId}`, {
+                    method: 'DELETE'
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showAlert('QR code deleted successfully!');
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                } else {
+                    throw new Error(data.error || 'Delete failed');
+                }
+            } catch (error) {
+                showAlert('Failed to delete QR code: ' + error.message, 'danger');
+            }
+        }
+
+        async function exportCSV() {
+            const exportBtn = document.getElementById('exportBtn');
+            const originalText = exportBtn.innerHTML;
+            
+            try {
+                // Show loading state
+                exportBtn.disabled = true;
+                exportBtn.classList.add('btn-loading');
+                exportBtn.innerHTML = 'Exporting...';
+
+                // Get current filter values
+                const status = document.getElementById('status').value;
+                const search = document.getElementById('search').value;
+
+                const requestData = {
+                    allSelected: true,
+                    filters: {}
+                };
+
+                if (status !== 'all') {
+                    requestData.filters.status = status;
+                }
+                if (search) {
+                    requestData.filters.search = search;
+                }
+
+                const response = await fetch('/admin/qr-codes/export-csv', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || 'Export failed');
+                }
+
+                // Create blob and download
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `qr-codes-export-${new Date().getTime()}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                showAlert('CSV exported successfully!', 'success');
+            } catch (error) {
+                console.error('Export error:', error);
+                showAlert('Failed to export CSV: ' + error.message, 'danger');
+            } finally {
+                // Reset button state
+                exportBtn.disabled = false;
+                exportBtn.classList.remove('btn-loading');
+                exportBtn.innerHTML = originalText;
+            }
+        }
+
+        function showPrintModal() {
+            // Reset form and show modal
+            document.getElementById('printRangeForm').reset();
+            document.getElementById('startRange').value = '';
+            document.getElementById('endRange').value = '';
+            
+            const modal = new bootstrap.Modal(document.getElementById('printRangeModal'));
+            modal.show();
+        }
+
+        async function generatePDFWithRange() {
+            const modal = document.getElementById('printRangeModal');
+            const generatePdfBtn = modal.querySelector('#generatePdfBtn');
+            const pdfSpinner = modal.querySelector('#pdfSpinner');
+            const startRangeInput = modal.querySelector('#startRange');
+            const endRangeInput = modal.querySelector('#endRange');
+
+            const startRange = parseInt(startRangeInput.value);
+            const endRange = parseInt(endRangeInput.value);
+            const modalInstance = bootstrap.Modal.getInstance(modal);
+            if (!startRange || !endRange) {
+                showAlert('Please enter both start and end ID', 'danger');
+                modalInstance.hide();
+                return;
+            }
+
+            if (startRange < 1 || endRange < 1) {
+                showAlert('IDs must be positive numbers', 'danger');
+                modalInstance.hide();
+                return;
+            }
+
+            if (startRange > endRange) {
+                showAlert('Start ID cannot be greater than End ID', 'danger');
+                modalInstance.hide();
+                return;
+            }
+
+            if (endRange - startRange > 1000) {
+                showAlert('Maximum range allowed is 1000 QR codes at a time', 'warning');
+                modalInstance.hide();
+                return;
+            }
+
+            try {
+                // Show loading state
+                generatePdfBtn.disabled = true;
+                if (pdfSpinner) {
+                    pdfSpinner.classList.remove('d-none');
+                }
+                generatePdfBtn.innerHTML = 'Generating PDF...';
+
+                const requestData = {
+                    range: {
+                        start: startRange,
+                        end: endRange
+                    }
+                };
+
+                const response = await fetch('/admin/qr-codes/generate-pdf', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    modalInstance.hide();
+                    throw new Error(errorData.error || 'PDF generation failed');
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `qr-codes-${startRange}-to-${endRange}-${new Date().getTime()}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                showAlert(`PDF generated for QR codes ID ${startRange} to ${endRange}`, 'success');
+                
+                // Hide modal using Bootstrap
+                
+                if (modalInstance) {
+                    modalInstance.hide();
+                }
+                
+            } catch (error) {
+                modalInstance.hide();
+                console.error('PDF generation error:', error);
+                showAlert('Failed to generate PDF: ' + error.message, 'danger');
+            } finally {
+                // Reset button state - safely check if elements still exist
+                if (generatePdfBtn) {
+                    generatePdfBtn.disabled = false;
+                    generatePdfBtn.innerHTML = 'Generate PDF';
+                }
+                if (pdfSpinner) {
+                    pdfSpinner.classList.add('d-none');
+                }
+            }
+        }
+
+        // Alternative approach using event listeners instead of onclick
+        document.addEventListener('DOMContentLoaded', function() {
+            // Add event listener to the generate button
+            const generateBtn = document.getElementById('generatePdfBtn');
+            if (generateBtn) {
+                generateBtn.addEventListener('click', generatePDFWithRange);
+            }
+            
+            // Reset form when modal is shown
+            const printModal = document.getElementById('printRangeModal');
+            if (printModal) {
+                printModal.addEventListener('show.bs.modal', function() {
+                    document.getElementById('printRangeForm').reset();
+                });
+            }
+        });
+
+    </script>
+</body>
+</html>
