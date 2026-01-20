@@ -1,4 +1,4 @@
-// Global admin JavaScript functions
+// Global admin JavaScript functionss
 function showAlert(message, type = 'info') {
     const alert = document.createElement('div');
     alert.className = `alert alert-${type} alert-dismissible fade show`;
